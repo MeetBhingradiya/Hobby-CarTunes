@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CarTunes</title>
+<style>
+  :root {
+    --bg: #0b0d14;
+    --bg-grad-1: rgba(99, 102, 241, 0.28);
+    --bg-grad-2: rgba(6, 182, 212, 0.22);
+    --bg-grad-3: rgba(236, 72, 153, 0.16);
+    --glass: rgba(22, 25, 38, 0.56);
+    --glass-hover: rgba(32, 36, 54, 0.72);
+    --glass-border: rgba(255, 255, 255, 0.14);
+    --glass-specular: rgba(255, 255, 255, 0.24);
+    --text: #f3f5fa;
+    --text-muted: rgba(243, 245, 250, 0.58);
+    --accent: #38bdf8;
+    --accent-solid: #0ea5e9;
+    --success: #10b981;
+    --danger: #ef4444;
+    --shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+    --pill-bg: rgba(255, 255, 255, 0.06);
+  }
+  html[data-theme="light"] {
+    --bg: #eef2f9;
+    --bg-grad-1: rgba(99, 102, 241, 0.20);
+    --bg-grad-2: rgba(14, 165, 233, 0.20);
+    --bg-grad-3: rgba(236, 72, 153, 0.12);
+    --glass: rgba(255, 255, 255, 0.62);
+    --glass-hover: rgba(255, 255, 255, 0.82);
+    --glass-border: rgba(255, 255, 255, 0.85);
+    --glass-specular: rgba(255, 255, 255, 0.95);
+    --text: #0f172a;
+    --text-muted: rgba(15, 23, 42, 0.58);
+    --accent: #0284c7;
+    --accent-solid: #0284c7;
+    --success: #059669;
+    --danger: #dc2626;
+    --shadow: 0 14px 36px rgba(15, 23, 42, 0.10);
+    --pill-bg: rgba(15, 23, 42, 0.05);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    user-select: none;
+    transition: background 0.25s ease, color 0.25s ease;
+  }
+
+  /* Ambient Liquid Orbs */
+  .ambient {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+  }
+  .orb {
+    position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.9;
+  }
+  .orb-1 { width: 420px; height: 420px; background: var(--bg-grad-1); top: -120px; left: -90px; }
+  .orb-2 { width: 380px; height: 380px; background: var(--bg-grad-2); bottom: -100px; right: -80px; }
+  .orb-3 { width: 280px; height: 280px; background: var(--bg-grad-3); top: 40%; left: 48%; }
+
+  .shell {
+    position: relative; z-index: 1;
+    max-width: 920px; margin: 0 auto;
+    padding: 18px 18px 28px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+
+  /* Liquid Glass Surface */
+  .glass {
+    background: var(--glass);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow), inset 0 1px 0 var(--glass-specular);
+    border-radius: 20px;
+  }
+
+  /* Header */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: -0.02em; }
+  .brand-badge {
+    width: 34px; height: 34px; border-radius: 11px;
+    background: linear-gradient(135deg, #6366f1, #06b6d4);
+    display: grid; place-items: center; color: #fff;
+    box-shadow: 0 6px 16px rgba(6, 182, 212, 0.35);
+  }
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+
+  /* Icon Button & Tooltip */
+  .icon-btn {
+    position: relative;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 34px; min-width: 34px; padding: 0 10px;
+    border-radius: 11px; border: 1px solid var(--glass-border);
+    background: var(--pill-bg); color: var(--text);
+    cursor: pointer; font-size: 12px; font-weight: 600;
+    transition: transform 0.14s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  .icon-btn:hover:not(:disabled) { background: var(--glass-hover); transform: translateY(-1px); border-color: var(--accent); }
+  .icon-btn:active:not(:disabled) { transform: scale(0.96); }
+  .icon-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .icon-btn.primary { background: var(--accent-solid); color: #fff; border-color: transparent; }
+  .icon-btn.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+  .icon-btn.success { background: var(--success); color: #fff; border-color: transparent; }
+  .icon-btn.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+
+  [data-tip] { position: relative; }
+  [data-tip]::after {
+    content: attr(data-tip);
+    position: absolute; bottom: calc(100% + 7px); left: 50%; transform: translateX(-50%) translateY(4px);
+    background: rgba(15, 18, 28, 0.92); color: #fff;
+    padding: 5px 9px; border-radius: 8px; font-size: 11px; font-weight: 500; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity 0.14s ease, transform 0.14s ease;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35); z-index: 40;
+  }
+  [data-tip]:hover::after { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .usb-pill {
+    display: none; align-items: center; gap: 6px;
+    height: 34px; padding: 0 11px; border-radius: 11px;
+    background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35);
+    color: var(--success); font-size: 12px; font-weight: 600;
+  }
+
+  .badge-count {
+    background: var(--accent-solid); color: #fff;
+    border-radius: 999px; padding: 1px 6px; font-size: 11px; font-weight: 700;
+  }
+
+  /* Dropzone */
+  .dropzone {
+    padding: 26px 20px; text-align: center; cursor: pointer;
+    border: 1.5px dashed var(--glass-border); border-radius: 16px;
+    margin: 12px; transition: border-color 0.18s ease, background 0.18s ease;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .dropzone:hover, .dropzone.dragover {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.08);
+  }
+  .drop-circle {
+    width: 48px; height: 48px; border-radius: 15px;
+    background: var(--pill-bg); border: 1px solid var(--glass-border);
+    display: grid; place-items: center; color: var(--accent);
+  }
+  .drop-label { font-size: 14px; font-weight: 600; }
+  .drop-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+  /* Compact Controls Strip */
+  .controls {
+    padding: 12px 16px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  }
+  .pill-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    height: 30px; padding: 0 11px; border-radius: 999px;
+    border: 1px solid var(--glass-border); background: var(--pill-bg);
+    color: var(--text-muted); font-size: 12px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    transition: all 0.14s ease;
+  }
+  .chip:hover { color: var(--text); border-color: var(--accent); }
+  .chip.active {
+    background: var(--accent-solid); color: #fff; border-color: transparent;
+    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.35);
+  }
+
+  /* Queue */
+  .queue-card { padding: 14px 16px; display: none; flex-direction: column; gap: 10px; }
+  .queue-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .queue-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .queue-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .item {
+    padding: 11px 13px; border-radius: 14px;
+    background: var(--pill-bg); border: 1px solid var(--glass-border);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .item-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .item-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+  .item-ico {
+    width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+    background: rgba(56, 189, 248, 0.14); color: var(--accent);
+    display: grid; place-items: center;
+  }
+  .item-meta { min-width: 0; flex: 1; }
+  .item-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item-sub { font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+  .item-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+  .progress-track {
+    height: 5px; width: 100%; border-radius: 999px;
+    background: rgba(128, 128, 128, 0.2); overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; width: 0%; border-radius: 999px;
+    background: linear-gradient(90deg, #6366f1, #38bdf8);
+    transition: width 0.25s ease;
+  }
+  .item.completed .progress-fill { background: var(--success); }
+
+  audio.mini-player { width: 100%; height: 32px; border-radius: 8px; }
+  .err-msg { font-size: 11px; color: var(--danger); }
+</style>
+</head>
+<body>
+  <div class="ambient">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <div class="shell">
+    <!-- Header -->
+    <header class="glass topbar">
+      <div class="brand">
+        <div class="brand-badge">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+          </svg>
+        </div>
+        <span>CarTunes</span>
+      </div>
+      <div class="top-actions">
+        <div id="usbPill" class="usb-pill" data-tip="USB Pendrive Detected">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg>
+          <span id="usbText">USB</span>
+        </div>
+
+        <button id="uploadsBtn" class="icon-btn" data-tip="Load files from uploads/ folder">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <span>uploads/</span>
+          <span id="uploadsBadge" class="badge-count" style="display:none;">0</span>
+        </button>
+
+        <button id="themeBtn" class="icon-btn" data-tip="Toggle Light / Dark Theme">
+          <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Dropzone -->
+    <section class="glass">
+      <div id="dropzone" class="dropzone">
+        <input id="fileInput" type="file" multiple accept="audio/*,video/*,.mkv,.avi,.mp4,.mov,.flv,.webm,.wmv,.3gp,.ts,.wav,.flac,.m4a,.aac,.ogg,.opus,.wma,.mp3" style="display:none">
+        <div class="drop-circle">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <div class="drop-label">Drop audio or video files</div>
+        <div class="drop-actions">
+          <button id="browseBtn" type="button" class="icon-btn primary" data-tip="Choose files from PC">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+            <span>Browse Files</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Compact Controls -->
+    <section class="glass controls">
+      <div class="pill-group" id="bitrateGroup">
+        <button class="chip" data-kbps="64" data-tip="64 kbps (Small Size)">64k</button>
+        <button class="chip" data-kbps="96" data-tip="96 kbps (Voice)">96k</button>
+        <button class="chip active" data-kbps="128" data-tip="128 kbps CBR (Recommended for Car)">128k ★</button>
+        <button class="chip" data-kbps="192" data-tip="192 kbps (Balanced)">192k</button>
+        <button class="chip" data-kbps="320" data-tip="320 kbps (Max MP3)">320k</button>
+      </div>
+
+      <div class="pill-group">
+        <button id="optCbr" class="chip active" data-tip="Constant Bitrate (No car stereo stutter)">CBR</button>
+        <button id="optRate" class="chip active" data-tip="44.1 kHz CD Standard Sample Rate">44.1kHz</button>
+        <button id="optNorm" class="chip active" data-tip="Car Cabin Volume Leveler">Leveler</button>
+        <button id="optTags" class="chip active" data-tip="ID3v2.3 + FAT32 Safe Filenames">ID3v2.3</button>
+      </div>
+    </section>
+
+    <!-- Queue -->
+    <section id="queueCard" class="glass queue-card">
+      <div class="queue-head">
+        <div class="queue-title">
+          <span>Queue</span>
+          <span id="queueCount" class="badge-count">0</span>
+        </div>
+        <div class="top-actions">
+          <button id="convertAllBtn" class="icon-btn primary" data-tip="Convert All Pending">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <span>Convert All</span>
+          </button>
+          <button id="zipBtn" class="icon-btn success" disabled data-tip="Download All as ZIP">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </button>
+          <button id="clearBtn" class="icon-btn danger" data-tip="Clear Queue">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="queueList" class="queue-list"></div>
+    </section>
+  </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  let bitrate = "128";
+  let opts = { cbr: true, rate: true, norm: true, tags: true };
+  let queue = [];
+  let usbDrives = [];
+
+  const themeBtn = document.getElementById("themeBtn");
+  const themeIcon = document.getElementById("themeIcon");
+  const usbPill = document.getElementById("usbPill");
+  const usbText = document.getElementById("usbText");
+  const uploadsBtn = document.getElementById("uploadsBtn");
+  const uploadsBadge = document.getElementById("uploadsBadge");
+  const dropzone = document.getElementById("dropzone");
+  const fileInput = document.getElementById("fileInput");
+  const browseBtn = document.getElementById("browseBtn");
+  const queueCard = document.getElementById("queueCard");
+  const queueCount = document.getElementById("queueCount");
+  const queueList = document.getElementById("queueList");
+  const convertAllBtn = document.getElementById("convertAllBtn");
+  const zipBtn = document.getElementById("zipBtn");
+  const clearBtn = document.getElementById("clearBtn");
+
+  // Theme
+  function applyTheme(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    localStorage.setItem("cm_theme", t);
+    themeIcon.innerHTML = t === "light"
+      ? '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'
+      : '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>';
+  }
+  const savedTheme = localStorage.getItem("cm_theme") || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  applyTheme(savedTheme);
+  themeBtn.addEventListener("click", () => {
+    const cur = document.documentElement.getAttribute("data-theme");
+    applyTheme(cur === "light" ? "dark" : "light");
+  });
+
+  // Controls
+  document.getElementById("bitrateGroup").addEventListener("click", (e) => {
+    const btn = e.target.closest(".chip");
+    if (!btn) return;
+    bitrate = btn.dataset.kbps;
+    document.querySelectorAll("#bitrateGroup .chip").forEach(c => c.classList.toggle("active", c === btn));
+  });
+
+  const toggleMap = [
+    ["optCbr", "cbr"],
+    ["optRate", "rate"],
+    ["optNorm", "norm"],
+    ["optTags", "tags"]
+  ];
+  toggleMap.forEach(([id, key]) => {
+    const el = document.getElementById(id);
+    el.addEventListener("click", () => {
+      opts[key] = !opts[key];
+      el.classList.toggle("active", opts[key]);
+    });
+  });
+
+  // USB Drives
+  async function checkUsb() {
+    try {
+      const r = await fetch("/api/usb-drives");
+      if (!r.ok) return;
+      const d = await r.json();
+      usbDrives = d.drives || [];
+      if (usbDrives.length > 0) {
+        usbText.textContent = `${usbDrives[0].drive} (${usbDrives[0].free_gb} GB)`;
+        usbPill.style.display = "inline-flex";
+      } else {
+        usbPill.style.display = "none";
+      }
+    } catch {}
+  }
+
+  // uploads/ folder
+  async function scanUploads(addToQueue = false) {
+    try {
+      const r = await fetch("/api/uploads");
+      if (!r.ok) return;
+      const d = await r.json();
+      const files = d.files || [];
+      if (files.length > 0) {
+        uploadsBadge.textContent = files.length;
+        uploadsBadge.style.display = "inline-block";
+      } else {
+        uploadsBadge.style.display = "none";
+      }
+      if (addToQueue) {
+        files.forEach(f => {
+          if (!queue.some(q => q.type === "uploads" && q.uploadName === f.name)) {
+            queue.push(makeItem({ type: "uploads", uploadName: f.name, name: f.name, size: f.size }));
+          }
+        });
+        renderQueue();
+      }
+    } catch {}
+  }
+  uploadsBtn.addEventListener("click", () => scanUploads(true));
+
+  function makeItem(base) {
+    return {
+      id: "item_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+      ...base,
+      bitrate,
+      cbr: opts.cbr,
+      sampleRate: opts.rate ? "44100" : "keep",
+      normalize: opts.norm,
+      safeTags: opts.tags,
+      status: "pending",
+      progress: 0,
+      speed: "--",
+      taskId: null,
+      downloadUrl: null,
+      streamUrl: null,
+      resultFilename: null,
+      error: null
+    };
+  }
+
+  // Dropzone
+  browseBtn.addEventListener("click", (e) => { e.stopPropagation(); fileInput.click(); });
+  dropzone.addEventListener("click", () => fileInput.click());
+  dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+  dropzone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropzone.classList.remove("dragover");
+    if (e.dataTransfer.files?.length) addFiles(e.dataTransfer.files);
+  });
+  fileInput.addEventListener("change", (e) => {
+    if (e.target.files?.length) { addFiles(e.target.files); fileInput.value = ""; }
+  });
+
+  function addFiles(files) {
+    for (const f of files) queue.push(makeItem({ type: "upload", file: f, name: f.name, size: f.size }));
+    renderQueue();
+  }
+
+  function fmtBytes(b) {
+    if (!b) return "--";
+    const u = ["B", "KB", "MB", "GB"];
+    const i = Math.min(3, Math.floor(Math.log(b) / Math.log(1024)));
+    return (b / Math.pow(1024, i)).toFixed(1) + " " + u[i];
+  }
+
+  function renderQueue() {
+    if (queue.length === 0) { queueCard.style.display = "none"; return; }
+    queueCard.style.display = "flex";
+    queueCount.textContent = queue.length;
+    const done = queue.filter(q => q.status === "completed").length;
+    zipBtn.disabled = done === 0;
+
+    queueList.innerHTML = queue.map((item, idx) => {
+      const usbBtn = (item.status === "completed" && usbDrives.length > 0 && item.taskId)
+        ? `<button class="icon-btn" id="usb_${item.taskId}" onclick="copyUsb('${item.taskId}','${usbDrives[0].drive}')" data-tip="Copy to ${usbDrives[0].drive}">
+             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg>
+           </button>` : "";
+
+      const btns = item.status === "pending" || item.status === "failed"
+        ? `<button class="icon-btn primary" onclick="startOne(${idx})" data-tip="Convert"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg></button>
+           <button class="icon-btn danger" onclick="delOne(${idx})" data-tip="Remove"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>`
+        : item.status === "converting"
+        ? `<span class="chip active" style="height:28px;">${item.progress}%</span>`
+        : `${usbBtn}
+           <a class="icon-btn success" href="${item.downloadUrl}" download="${item.resultFilename || 'track.mp3'}" data-tip="Save MP3"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a>
+           <button class="icon-btn danger" onclick="delOne(${idx})" data-tip="Remove"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>`;
+
+      return `
+        <div class="item ${item.status}" data-id="${item.id}">
+          <div class="item-row">
+            <div class="item-left">
+              <div class="item-ico">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+              </div>
+              <div class="item-meta">
+                <div class="item-name" title="${item.name}">${item.name}</div>
+                <div class="item-sub">
+                  <span>${fmtBytes(item.size)}</span>
+                  <span>•</span>
+                  <span>${item.bitrate}k ${item.cbr ? "CBR" : "VBR"}</span>
+                  ${item.status === "converting" ? `<span>• ${item.speed}</span>` : ""}
+                </div>
+              </div>
+            </div>
+            <div class="item-btns">${btns}</div>
+          </div>
+          ${(item.status === "converting" || item.status === "completed") ? `
+            <div class="progress-track"><div class="progress-fill" style="width:${item.progress}%"></div></div>
+          ` : ""}
+          ${item.error ? `<div class="err-msg">${item.error}</div>` : ""}
+          ${item.status === "completed" && item.streamUrl ? `<audio class="mini-player" controls src="${item.streamUrl}"></audio>` : ""}
+        </div>`;
+    }).join("");
+  }
+
+  window.delOne = (i) => { queue.splice(i, 1); renderQueue(); };
+
+  window.copyUsb = async (taskId, drive) => {
+    const b = document.getElementById(`usb_${taskId}`);
+    if (b) b.disabled = true;
+    try {
+      const r = await fetch("/api/copy-to-usb", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task_id: taskId, drive })
+      });
+      if (!r.ok) throw new Error("Copy failed");
+      if (b) b.classList.add("success");
+    } catch (e) {
+      if (b) b.disabled = false;
+      alert(e.message);
+    }
+  };
+
+  window.startOne = async (idx) => {
+    const item = queue[idx];
+    if (!item || item.status === "converting") return;
+    item.status = "converting"; item.progress = 5; item.error = null;
+    renderQueue();
+    try {
+      let r;
+      if (item.type === "uploads") {
+        r = await fetch("/api/convert-local", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            upload_name: item.uploadName, bitrate: item.bitrate,
+            cbr: item.cbr, sample_rate: item.sampleRate,
+            normalize: item.normalize, safe_tags: item.safeTags
+          })
+        });
+      } else {
+        const fd = new FormData();
+        fd.append("file", item.file);
+        fd.append("bitrate", item.bitrate);
+        fd.append("cbr", String(item.cbr));
+        fd.append("sample_rate", item.sampleRate);
+        fd.append("normalize", String(item.normalize));
+        fd.append("safe_tags", String(item.safeTags));
+        r = await fetch("/api/convert", { method: "POST", body: fd });
+      }
+      if (!r.ok) throw new Error("Start failed");
+      const d = await r.json();
+      item.taskId = d.task_id;
+      poll(item);
+    } catch (e) {
+      item.status = "failed"; item.error = e.message; renderQueue();
+    }
+  };
+
+  function poll(item) {
+    const t = setInterval(async () => {
+      try {
+        const r = await fetch(`/api/status/${item.taskId}`);
+        if (!r.ok) throw new Error("Status error");
+        const s = await r.json();
+        item.progress = s.progress || 0;
+        item.speed = s.speed || "--";
+        if (s.status === "completed") {
+          clearInterval(t);
+          item.status = "completed"; item.progress = 100;
+          item.downloadUrl = s.download_url; item.streamUrl = s.stream_url;
+          item.resultFilename = s.result_filename;
+          renderQueue();
+        } else if (s.status === "failed") {
+          clearInterval(t);
+          item.status = "failed"; item.error = s.error || "Failed";
+          renderQueue();
+        } else {
+          const el = document.querySelector(`[data-id="${item.id}"]`);
+          if (el) {
+            const f = el.querySelector(".progress-fill"); if (f) f.style.width = item.progress + "%";
+            const c = el.querySelector(".item-btns .chip"); if (c) c.textContent = item.progress + "%";
+          }
+        }
+      } catch (e) {
+        clearInterval(t); item.status = "failed"; item.error = e.message; renderQueue();
+      }
+    }, 650);
+  }
+
+  convertAllBtn.addEventListener("click", () => {
+    queue.forEach((it, i) => { if (it.status === "pending" || it.status === "failed") startOne(i); });
+  });
+
+  zipBtn.addEventListener("click", async () => {
+    const ids = queue.filter(q => q.status === "completed" && q.taskId).map(q => q.taskId);
+    if (!ids.length) return;
+    zipBtn.disabled = true;
+    try {
+      const r = await fetch("/api/batch-zip", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(ids)
+      });
+      if (!r.ok) throw new Error("ZIP failed");
+      const blob = await r.blob();
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = u; a.download = `Car_Playlist_${Date.now()}.zip`;
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u);
+    } catch (e) { alert(e.message); }
+    finally { zipBtn.disabled = false; }
+  });
+
+  clearBtn.addEventListener("click", () => {
+    queue = queue.filter(q => q.status === "converting");
+    renderQueue();
+  });
+
+  checkUsb();
+  scanUploads(true);
+  setInterval(checkUsb, 5000);
+});
+</script>
+</body>
+</html>

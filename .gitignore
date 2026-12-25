@@ -1,0 +1,7 @@
+/target/
+/bin/
+/uploads/
+/converted/
+/*.exe
+/*.WebView2/
+*.lnk
